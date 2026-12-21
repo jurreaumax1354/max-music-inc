@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAX MUSIC INC. · Listen</title>
+<link rel="stylesheet" href="/listen/style.css">
+<script type="module" src="/listen/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#home" aria-label="Max Music Inc. home"><svg viewBox="0 0 42 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M3 14v6M10 8v18M17 3v28M24 10v14M31 5v24M38 13v8"/></svg>MAX MUSIC<span>INC.</span></a>
+<nav></nav><span class="demo">Synthetic previews</span>
+<label class="search"><span id="glass"></span><input type="search" aria-label="Search music" placeholder="Search tracks, artists, releases" maxlength="100"><kbd>/</kbd></label>
+<div id="account"></div>
+</div></header>
+<main class="wrap" aria-live="polite"><p class="empty">Loading music…</p></main>
+<footer hidden><div class="wrap player">
+<div id="now"></div>
+<div class="transport"><div id="controls"></div>
+<div class="timeline"><time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="100" step=".01" value="0" aria-label="Seek"><time id="duration"></time></div></div>
+<div class="sound"><button data-do="queue" aria-label="Play queue"></button><button data-do="mute" aria-label="Mute"></button><input type="range" aria-label="Volume" min="0" max="1" step=".01" value=".8" id="volume"></div>
+</div></footer>
+<audio preload="none"></audio>
+<dialog></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

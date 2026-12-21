@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { openStorage, parseSnapshot } from '../src/admin/storage.js';
+import { exportStage } from '../src/governance/recovery-plan.js';
+import { client, operatorClients, workflow } from '../support/enterprise-rehearsal.js';
+
+test('WP014 integrated HTTP lifecycle, role denial, continuity, reconciliation, withdrawal and restricted recovery',{timeout:35000},async t=>{
+  const scratch=mkdtempSync(join(tmpdir(),'wp014-test-')), root=join(scratch,'private');
+  const child=spawn(process.execPath,['scripts/enterprise-local.js'],{env:{...process.env,
+    NODE_ENV:'test',PORT:'0',MAX_MUSIC_ENTERPRISE_DIR:root}});
+  const exited=once(child,'exit');
+  t.after(async()=>{child.kill();await exited;rmSync(scratch,{recursive:true,force:true});});
+  const [info]=await Promise.race([once(child.stdout,'data'),exited.then(code=>{throw Error('startup '+code);})]);
+  const base='http://127.0.0.1:'+JSON.parse(info).port;
+  const keys=JSON.parse(readFileSync(join(root,'authority.json')));
+  const {operator,call}=operatorClients(base,keys);
+  const guest=client(base), first=client(base), second=client(base);
+  const afterglow=state=>state.body.releases.find(r=>r.title==='Afterglow');
+  assert.equal((await guest('/enterprise/state')).status,401);
+  const initial=afterglow(await guest('/listen/state'));
+  assert(initial.tracks.every(r=>!r.version));
+  assert.equal((await guest('/listen/discover?q=Afterglow')).body.releases.length,0);
+  const run=await workflow(call)();
+  const p=await call('sponsor','party',{kind:'artist',name:'Sora Vale'});
+  assert.notEqual(p.id,(await aParty()).id);
+  async function aParty() {
+    const sponsor=await operator('sponsor');
+    return (await sponsor('/enterprise/state')).body.records.parties.find(x=>x.id!==p.id && x.name===p.name);
+  }
+  const invite=await call('sponsor','invite',{party:p.id,invitee:'artist'});
+  await call('sponsor','revokeInvite',{invite:invite.id});
+  await assert.rejects(call('artist','enroll',{invite:invite.id}),/INVITE_INVALID/);
+  const asset=run.candidate.assets[0];
+  assert.equal((await guest('/listen/discover?q=afterglow')).body.releases[0].id,run.candidate.release);
+  const a=await operator('artist'), other=await operator('other-artist');
+  assert.equal((await other('/enterprise/state')).body.records.projects.length,0);
+  await assert.rejects(call('other-artist','stageView',{stage:run.stage.id}),/404/);
+  await assert.rejects(call('artist','approvePreview',{candidate:run.candidate.id}),/403/);
+  assert.deepEqual((await call('artist','cue',{event:run.venue.id,purpose:'rehearsal'})).cuts.map(c=>c.to),[6,14]);
+  await assert.rejects(call('artist','cue',{event:run.venue.id,purpose:'replay'}),/403/);
+  const editor=await operator('editor'), editorState=(await editor('/enterprise/state')).body;
+  const ingest={op:'admit',input:{deliverable:run.handoff.id,pin:run.handoff.pin},key:randomUUID(),revision:editorState.revision};
+  assert.equal((await editor('/enterprise/action',ingest,editorState.csrf)).body.data.id,run.candidate.id);
+  assert.equal((await editor('/enterprise/action',ingest,editorState.csrf)).body.replayed,true);
+  assert.equal((await editor('/enterprise/action',{...ingest,input:{...ingest.input,pin:'changed'}},editorState.csrf)).status,409);
+  await assert.rejects(call('reviewer','approvePreview',{candidate:run.candidate.id,pin:'stale'}),/RIGHTS_HELD/);
+  await assert.rejects(call('producer','stage',{project:run.project.id,cameras:[
+    {name:'A',x:-4,z:8},{name:'B',x:0,z:10}],cuts:[]}),/422/);
+  const reserve={bytes:1048576,cents:0,card:false,upgrade:false,activation:false};
+  assert.equal((await call('sponsor','reserve',reserve)).reserved,1048576);
+  await assert.rejects(call('sponsor','reserve',{...reserve,bytes:1}),/QUOTA_EXHAUSTED/);
+  await assert.rejects(call('sponsor','reserve',{...reserve,cents:1,bytes:0}),/FINANCIAL_POLICY/);
+  const url='/listen/audio?id='+asset.id;
+  assert.equal((await fetch(base+url)).status,401);
+  assert.equal((await first('/listen/action',{action:'create',name:'first-listener',password:randomUUID()})).status,200);
+  assert.equal((await second('/listen/action',{action:'create',name:'second-listener',password:randomUUID()})).status,200);
+  const one=await first('/listen/state'), two=await second('/listen/state');
+  assert.equal((await first('/listen/action',{action:'usage-consent',enabled:true},one.body.csrf)).status,200);
+  assert.equal((await first('/listen/action',{action:'track',track:initial.tracks[0].id,revision:one.body.revision},one.body.csrf)).status,200);
+  assert.equal((await first('/listen/action',{action:'track',track:initial.tracks[1].id,revision:one.body.revision},one.body.csrf)).status,409);
+  assert.equal((await second('/listen/state')).body.revision,two.body.revision);
+  const audio=range=>fetch(base+url,{headers:{Cookie:one.cookie,Range:range}});
+  assert.equal((await audio('wrong')).status,416);
+  for (const range of ['bytes=0-63','bytes=0-9999','bytes=8000-18000']) {
+    const response=await audio(range);
+    assert.equal(response.status,206);await response.arrayBuffer();
+  }
+  const statement=await call('finance','statement',{agreement:run.agreement.id,candidate:run.candidate.id});
+  assert.deepEqual([statement.units,statement.artist,statement.label],[1,63,38]);
+  await assert.rejects(call('finance','statement',{agreement:run.agreement.id,candidate:run.candidate.id}),/PERIOD_ALREADY_FROZEN/);
+  await call('reviewer','closeStatement',{statement:statement.id});
+  assert.deepEqual((await call('artist','myStatements',{})).map(r=>r.amount),[63]);
+  assert.deepEqual((await call('label','myStatements',{})).map(r=>r.amount),[38]);
+  assert.equal((await call('other-artist','myStatements',{})).length,0);
+  assert((await a('/enterprise/state')).body.audit===undefined);
+  const adjustment=await call('finance','adjustment',{statement:statement.id});
+  assert.equal(adjustment.artist+adjustment.label+adjustment.held,-101);
+  const ticket=await call('support','ticket',{permit:run.permit.id});
+  await call('reviewer','resolveTicket',{ticket:ticket.id});
+  assert.equal((await audio('bytes=0-9999')).status,403);
+  assert.equal((await guest('/listen/discover?q=afterglow')).body.releases.length,0);
+  assert(afterglow(await first('/listen/state')).tracks.every(row=>row.version===null));
+  const at=await first('/listen/state');
+  await first('/listen/action',{action:'logout'},at.body.csrf);
+  assert.equal((await audio('bytes=0-9999')).status,401);
+  const next=await call('producer','assign',{project:run.project.id,qualification:run.q.id});
+  await call('sponsor','suspend',{actor:'icv'});
+  await assert.rejects(call('icv','tool',{job:next.id,tool:'metadata-v1'}),/401/);
+  await call('sponsor','revokeMandate',{mandate:run.mandate.id});
+  await assert.rejects(call('producer','stageView',{stage:run.stage.id}),/MANDATE_REQUIRED/);
+
+  const recovery=await operator('recovery');
+  const current=(await recovery('/enterprise/state')).body;
+  await assert.rejects(call('recovery','proposeRestore',{witness:'older'}),/WITNESS_STALE/);
+  const {body:latest}=await recovery('/enterprise/state');
+  assert.notEqual(current.tip,latest.tip); // rejected attempt is audited
+  const plan=await call('recovery','proposeRestore',{witness:latest.tip});
+  await call('reviewer','authorizeStage',{plan:plan.id});
+  const {body:approved}=await recovery('/enterprise/state');
+  const store=openStorage(join(root,'enterprise'));
+  assert.throws(()=>exportStage(store,join(scratch,'stale'),latest.tip),/WITNESS_STALE/);
+  const interrupted=join(scratch,'interrupted');
+  assert.throws(()=>exportStage(store,interrupted,approved.tip,step=>{
+    if(step==='after-snapshot')throw Error('interrupted');
+  }),/interrupted/);
+  assert.equal(existsSync(join(interrupted,'restricted.json')),false);
+  const restored=join(scratch,'stage');
+  const receipt=exportStage(store,restored,approved.tip);
+  assert(receipt.restricted);
+  const copy=parseSnapshot(readFileSync(join(restored,'snapshot.json')));
+  assert(copy.recoveryHold);
+  assert(copy.enterprise.tenants[0].rights[0].revoked);
+  assert.throws(()=>exportStage(store,restored,approved.tip),/EEXIST/);
+  const disabled=spawnSync(process.execPath,['scripts/enterprise-local.js'],{env:{NODE_ENV:'production'}});
+  assert.notEqual(disabled.status,0);
+});

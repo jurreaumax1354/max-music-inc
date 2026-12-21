@@ -1,0 +1,14 @@
+<!-- coderabbit-ai-generated:v1 -->
+
+# MAX MUSIC INC. · WP011-A listener application
+
+Run from the repository with Node 24: `PORT=3011 NODE_ENV=development npm run listen`. Open http://127.0.0.1:3011/listen. Use **Sign in → Create** with an invented alias (3–24 lowercase letters, digits or hyphens starting with a letter) and a throwaway 16–128 character passphrase. Use only synthetic data. Do not reuse a real password. Leave the admin key unset for listener-only use.
+
+## Runtime and storage
+
+- scripts/listen.js initializes **only a new directory** (default ~/.max-music-listener; set MAX_MUSIC_LISTENER_DIR to a new path to isolate another run). Keep that path for restart. Two subdirectories, catalog and library, each hold a separate checksummed catalog.json via src/admin/storage.js. Never point this at staff or recovery data. Do not manually edit snapshots.
+- src/server.js keeps the service root, /healthz, /readyz and optional /admin. npm start without the listener variable leaves /listen disabled. The health routes describe the runtime; check /listen/state separately. Only development and test run.
+- src/listen/http.js serves fixed static paths, GET /listen/state, POST /listen/action and GET/HEAD /listen/audio?id=VERSION. src/listen/app.js renders hash views without replacing the audio element. No new dependencies, build, remote API, migration or change to the staff data format.
+- src/listen/fixtures.js submits through the catalog, registers generated synthetic test tones and uses separate synthetic editor/reviewer actors for fixture decisions. It never authorizes distribution. src/listen/library.js operates solely on listener accounts in the new library store. src/admin/session.js shares password and session mechanics across isolated domains. src/media/assets.js shares preview rules and byte delivery.
+- Reader projections check the writer lock and use the same verified snapshot loader; writes keep existing single-writer checks and atomic file replacement. Reads and writes across two stores are not one transaction. Use one process per root. A failed write or stale lock can cause 503. Stop writers, preserve both directories and verify snapshots, holds and any ledger before supervised recovery; never clear a fence to force startup. Missing files in an existing root fail startup or access. Losing the whole root and starting with a nonexistent path initializes a fresh demo, not a restore.
+- Restart clears sessions. Listener records persist locally but are outside the independent custody simulation; no guarantee of host-loss recovery. Keep WP009-F and WP010 separate. A production adapter needs qualified persistence, secure origins and a verified identity and entitlement service.

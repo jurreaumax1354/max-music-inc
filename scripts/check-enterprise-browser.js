@@ -1,0 +1,61 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import assert from 'node:assert/strict';
+
+const port=Number(process.env.PORT||3015);
+assert(Number.isInteger(port) && port>0 && port<=65535);
+const base='http://127.0.0.1:'+port;
+const stage=JSON.parse(readFileSync(process.argv[2],'utf8'));
+const output=resolve(process.argv[3]);
+const keys=JSON.parse(readFileSync(join(process.env.MAX_MUSIC_ENTERPRISE_DIR,'authority.json'),'utf8'));
+const run=(...args)=>execFileSync('coderabbit-agent-browser',args,{encoding:'utf8',timeout:20000}).trim();
+const ev=source=>run('eval',source);
+const expect=(label,expression)=>{
+  assert.equal(ev('Boolean('+expression+')'),'true',label);
+  console.log('PASS '+label);
+};
+const shot=name=>run('screenshot',join(output,name+'.png'));
+run('set','viewport','1440','900');
+run('open',base+'/enterprise');
+run('wait','#login');
+ev(`document.querySelector('input[name=actor]').value='producer';document.querySelector('input[name=key]').value=${JSON.stringify(keys.producer)};document.querySelector('#login').requestSubmit();true`);
+run('wait','#desk:not([hidden])');
+expect('separate producer workspace',"document.querySelector('#identity').textContent.includes('producer') && ![...document.querySelectorAll('option')].some(o=>o.value==='approvePreview')");
+run('select','select[name=op]','stageView');
+run('fill','textarea[name=input]',JSON.stringify({stage:stage.stage}));
+run('click','#command button');
+run('wait','#scene:not([hidden])');
+shot('studio-stage');
+run('click','#cameras button:nth-child(2)');
+expect('named camera and storyboard',"document.querySelector('#mode').textContent.includes('Left close') && document.querySelector('#cuts').children.length===2");
+run('click','#flat');
+expect('studio 2D fallback',"document.querySelector('#scene').hidden && document.querySelector('#cuts').offsetWidth>0");
+run('click','#logout');
+run('wait','#login:not([hidden])');
+run('open',base+'/listen');
+run('wait','.hero');
+if(ev("Boolean(document.querySelector('#account [data-do=profile]'))")==='true'){
+  run('click','#account [data-do=profile]');run('click','[data-do=logout]');run('wait','#account [data-do=login]');
+}
+run('click','#account button');
+run('click','[data-do=create]');
+ev(`document.querySelector('[name=name]').value='demo-'+crypto.randomUUID().slice(0,8);document.querySelector('[name=password]').value=crypto.randomUUID();document.querySelector('dialog form').requestSubmit();true`);
+run('wait','#account [data-do=profile]');
+run('click','#account [data-do=profile]');
+run('click','[data-do=usage-consent]');
+run('wait','450');
+run('click','.hero [data-do=play]');
+run('wait','850');
+expect('authorized listener playback',"!document.querySelector('audio').paused && document.querySelector('audio').currentTime>0");
+run('click','.room-entry');
+run('wait','.room-panel:not([hidden]) canvas');
+expect('Horizon Room keeps current audio',"!document.querySelector('audio').paused && document.querySelector('.room-mode').textContent.includes('3D')");
+shot('listener-room');
+run('set','viewport','390','844');
+run('wait','500');
+run('click','[data-step=ArrowRight]');
+expect('mobile room camera',"document.querySelector('output').textContent.includes('Right') && document.documentElement.scrollWidth<=innerWidth");
+shot('listener-mobile');
+run('set','viewport','1440','900');
+

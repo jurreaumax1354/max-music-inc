@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>MAX MUSIC INC. | Local tester workspace</title>
+<link rel="stylesheet" href="/tester/style.css"><script type="module" src="/tester/client.js"></script></head>
+<body><header><strong class="brand">MAX <span>MUSIC</span></strong></header>
+<main><p class="tag">LOCAL TESTER WORKSPACE · SYNTHETIC DATA ONLY</p>
+<h1>Beta <em>evaluation.</em></h1>
+<p>Use a synthetic invitation. Feedback lasts until this local service restarts. Do not enter personal information or credentials in feedback.</p>
+<p role="status" id="status"></p>
+<form id="login"><label for="name">Tester name</label><input id="name" autocomplete="username" required>
+<label for="password">Invitation code</label><input id="password" type="password" autocomplete="current-password" required>
+<p><button>Sign in</button></p></form>
+<section id="workspace" hidden>
+<h2 id="role"></h2><p id="guide"></p><button id="logout">Sign out</button>
+<h2>Submit feedback</h2>
+<form id="feedback">
+<label for="feature">Feature or workflow</label><select id="feature" name="feature" required></select>
+<label for="classification">Classification</label><select id="classification" name="classification"><option value="bug">Bug</option><option value="usability">Usability</option><option value="observation">Observation</option></select>
+<label for="expected">Expected result</label><textarea id="expected" name="expected" maxlength="500" required></textarea>
+<label for="actual">Actual result</label><textarea id="actual" name="actual" maxlength="500" required></textarea>
+<label for="steps">Reproduction steps</label><textarea id="steps" name="steps" maxlength="500" required></textarea>
+<label for="evidence">Optional evidence description</label><textarea id="evidence" name="evidence" maxlength="500"></textarea>
+<p><button>Submit feedback</button></p></form>
+<h2>My submissions</h2><ul id="submissions"></ul>
+</section></main></body></html>

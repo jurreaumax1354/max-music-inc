@@ -1,0 +1,14 @@
+{
+  "name": "max-music-demo",
+  "main": "./src/demo/worker.js",
+  "compatibility_date": "2026-12-21",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./.wp020-build/public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

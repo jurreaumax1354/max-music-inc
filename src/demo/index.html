@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>MAX MUSIC INC. | Technology demonstration</title>
+  <link rel="stylesheet" href="/assets/demo.css">
+  <script type="module" src="/assets/demo.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/">MAX<span>MUSIC</span></a>
+    <nav aria-label="Demonstration"><a href="/">Overview</a><a href="/listen">Listen</a><a href="/studio">Artist Studio</a><a href="/production">Production</a><a href="/interactive">Interactive</a><a href="/industry">Industry &amp; ICV</a><a href="/about">About</a><a href="/feedback">Beta feedback</a></nav>
+  </header>
+  <main>
+    <p class="tag">EARLY ACCESS · TECHNOLOGY DEMONSTRATION</p>
+    <section id="overview">
+      <h1>From first note<br>to <em>final release.</em></h1>
+      <p>Explore the connected music enterprise, from artist projects to rights governed listening.</p>
+      <div class="actions"><a class="button" href="/listen">Explore the catalogue</a><a href="/workflow">Walk through a release</a></div>
+      <div class="grid divisions">
+        <article><h2>MAX MUSIC INC.</h2><p>Enterprise and artist relationships.</p></article>
+        <article><h2>MAX MUSIC PLATFORM</h2><p>Discovery, catalog identity and listener experience.</p></article>
+        <article><h2>PRODUCTION STUDIO</h2><p>Briefs, production and review.</p></article>
+        <article><h2>ICV WORKFORCE</h2><p>Scoped assignments and supervised capabilities.</p></article>
+        <article><h2>3D &amp; IMMERSIVE</h2><p>Interactive release presentation.</p></article>
+        <article><h2>QUALIFICATION &amp; GOVERNANCE</h2><p>Evidence, authority and restrictions.</p></article>
+      </div>
+    </section>
+    <section id="listen" hidden>
+      <h1>Discover <em>MAX MUSIC.</em></h1>
+      <p>Search synthetic releases and explore original demonstration artwork.</p>
+      <label for="search">Search the demo catalogue</label><input id="search" type="search">
+      <p id="catalog-status" role="status">Loading catalogue…</p>
+      <ul class="grid" id="releases"></ul>
+      <article id="album" hidden>
+        <h2 id="release-title"></h2>
+        <div id="sleeve"><img alt=""><canvas hidden tabindex="0" aria-label="Album rotation. Use arrow keys."></canvas>
+          <div id="turn" class="actions" hidden><button data-turn="ArrowLeft">Rotate left</button><button data-turn="ArrowRight">Rotate right</button></div>
+        </div>
+        <div class="actions"><button id="view">Explore in software 3D</button><button id="flat">2D artwork</button></div>
+        <p id="visual" role="status"></p>
+        <h3>Synthetic preview rights</h3>
+        <p>Play a short tone generated on this device. The demo grant is limited to the selected release and ends with withdrawal or navigation.</p>
+        <div class="actions"><button id="play">Play demonstration tone</button><button id="revoke">Withdraw demo grant</button></div>
+        <p id="play-status" role="status"></p>
+      </article>
+    </section>
+    <section id="studio" hidden>
+      <h1>Artist <em>Studio.</em></h1>
+      <p>Follow how a brief, reviewed deliverable and version reference move through recording, visual production and release review.</p>
+      <div class="grid"><article><h2>Creative brief</h2><p>Set scope, credits and the review criteria.</p></article><article><h2>Governed team</h2><p>Assign qualified capabilities with bounded permissions and human review.</p></article><article><h2>Versioned output</h2><p>Review a distinct deliverable before any rights decision.</p></article></div>
+      <a class="button" href="/workflow">Explore the guided workflow</a>
+    </section>
+    <section id="workflow" hidden>
+      <h1>Guided <em>release workflow.</em></h1>
+      <p>A walkthrough of the locally demonstrated sequence. Steps do not submit applications, review rights, issue statements or authorize restores.</p>
+      <article><h2 id="step-title" tabindex="-1"></h2><p id="step-body"></p>
+        <div class="actions"><button id="back">Previous step</button><button id="next">Next step</button><a href="/listen">Try preview withdrawal</a></div>
+      </article>
+    </section>
+    <section id="production" hidden>
+      <h1>MAX MUSIC <em>Production Studio.</em></h1>
+      <p>These departments describe proposed capabilities and guided workflows. Commercial commissioning is unavailable.</p>
+      <div class="grid">
+        <article><h2>Write and develop</h2><p>Songwriting, composition, arrangement, music production and artist development.</p></article>
+        <article><h2>Record and finish</h2><p>Recording, editing, engineering, mixing and mastering.</p></article>
+        <article><h2>Visualize and release</h2><p>Music videos, visuals, 3D and immersive production, and release preparation.</p></article>
+      </div>
+      <a class="button" href="/workflow">Walk through a release</a>
+    </section>
+    <section id="interactive" hidden>
+      <h1>Interactive music <em>experiences.</em></h1>
+      <p>Explore a cover with keyboard or pointer rotation, or return to the flat artwork. This demonstration uses the local software renderer.</p>
+      <a class="button" href="/listen">Explore a release</a>
+    </section>
+    <section id="industry" hidden>
+      <h1>Industry &amp; <em>ICV workforce.</em></h1>
+      <p>Explore proposed production and industry roles. A scoped assignment requires qualification, evidence and human oversight. No professional credentials or services are granted by this demo.</p>
+      <a class="button" href="/workflow">Explore governed assignments</a>
+    </section>
+    <section id="about" hidden>
+      <h1>About <em>MAX MUSIC.</em></h1>
+      <p>MAX MUSIC INC. is an independent music-industry enterprise within a shared MAX ecosystem. The platform, studio, workforce, immersive experiences and governance serve a common release lifecycle.</p>
+      <p>Portal-OS1 staff interoperability is proposed. MAX MUSIC retains its own authority, operational records and application.</p>
+    </section>
+    <section id="feedback" hidden>
+      <h1>Beta <em>feedback.</em></h1>
+      <p>Feedback submission is available only in the separately authorized local tester workspace. This public demonstration does not collect personal information or uploads.</p>
+      <p>For a tester session, use the workspace and synthetic access supplied by the demo operator. Include expected and actual behavior and steps to reproduce.</p>
+    </section>
+    <aside aria-labelledby="disclosure"><h2 id="disclosure">Demonstration status</h2><p>MAX MUSIC INC. is an independently developed music-industry and streaming-platform initiative. This demonstration showcases selected integrated platform, production and governed intelligence capabilities. Certain functions operate in local or synthetic demonstration environments. Public commercial music distribution, production infrastructure and full operational qualification are not yet available.</p></aside>
+  </main>
+</body>
+</html>

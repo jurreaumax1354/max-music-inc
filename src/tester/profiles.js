@@ -1,0 +1,6 @@
+export const profiles = {
+  listener: { label:'Listener Tester', features:['Catalogue and discovery','Release playback and withdrawal','Queue, playlist and continuity','Album presentation'], guide:'Use the local listener application with a separate synthetic listener account for pause, resume, seek, volume, queue, saves and playlists. Try a release and compare with the public demo.' },
+  artist: { label:'Artist / Creator Tester', features:['Artist and label onboarding','Contributor identity','Production, storyboard and deliverables','Release readiness'], guide:'Follow the guided artist onboarding and Studio production paths in the public demo. Review the contributor and deliverable stages. Real commissioning is unavailable.' },
+  industry: { label:'Industry Professional Tester', features:['Studio departments','Role and ICV qualification','Rights and contributor review','Synthetic usage reconciliation'], guide:'Review production departments, role requirements and the guided rights and usage steps. This tester account cannot approve rights or settle usage.' },
+  strategy: { label:'Strategic Evaluator', features:['Enterprise divisions','Industry and commercial model','Interoperability and governance'], guide:'Review the six divisions, planned commercial model and proposed governance boundary. Portal-OS1 is not connected.' },
+};
