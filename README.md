@@ -13,6 +13,8 @@ NODE_ENV=development npm start
 npm test
 ```
 
+`npm run build` generates the restricted Cloudflare demo assets in `.wp020-build/public`; Wrangler runs this build command before deployment.
+
 The local entry point is `http://127.0.0.1:3000/`. `GET /healthz` checks process response; `GET /readyz` reports readiness of the local foundation only. Override `PORT` with an available local port if needed. The runtime refuses production mode and shuts down on SIGINT or SIGTERM.
 
 ## Ownership and next gate

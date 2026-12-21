@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": "24.x" },
   "scripts": {
+    "build": "node scripts/build-demo.js",
     "start": "node src/server.js",
     "listen": "node scripts/listen.js",
     "test": "node --test"
