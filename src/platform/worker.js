@@ -14,7 +14,7 @@ export const assets = new Map([
 ]);
 
 const api = new Map([
-  ['/listen/state','GET'], ['/listen/audio','GET'], ['/listen/action','POST'],
+  ['/listen/state','GET'], ['/listen/audio','GET'], ['/listen/cover','GET'], ['/listen/action','POST'],
   ['/enterprise/state','GET'], ['/enterprise/action','POST'],
   ['/enterprise/login','POST'], ['/enterprise/logout','POST']
 ]);

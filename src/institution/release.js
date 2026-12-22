@@ -32,8 +32,16 @@ export const release={
     const p=project(t,input.project,actor,at);
     if(actor.role==='artist')check(t.affiliations.some(a=>a.actor===actor.id && a.party===p.artist),'ARTIST_REQUIRED');
     check(p.client && p.client.pin===input.pin && !t.rights.some(r=>r.project===p.id && r.state!=='rejected'),'EDITION_HELD');
-    const row={id,project:p.id,pin:p.client.pin,title:p.title,artist:get(t.parties,p.artist).name,
-      album:input.album?text(input.album,80):null,genre:text(input.genre,40),art:integer(input.art??0,0,9),work:p.desks.S02.work,master:p.desks.S08.file.sha256,
+    const album=input.collection?get(t.albums??[],input.collection):null;
+    const position=album?integer(input.position,1,100):1;
+    if(album)check(album.artist===p.artist && !t.rights.some(r=>r.collection===album.id &&
+      r.position===position && r.state!=='rejected'),'ALBUM_CONFLICT');
+    const cover=input.cover?get(t.media??[],input.cover):null;
+    if(cover)check(cover.project===p.id && cover.role==='artwork' &&
+      cover.status==='accepted-for-candidate','COVER_HELD');
+    const row={id,project:p.id,pin:p.client.pin,title:input.title?text(input.title):p.title,
+      collection:album?.id,position,cover:cover?.id,artist:get(t.parties,p.artist).name,
+      album:album?album.title:input.album?text(input.album,80):null,genre:text(input.genre,40),art:integer(input.art??0,0,9),work:p.desks.S02.work,master:p.desks.S08.file.sha256,
       video:p.desks.S10.file.sha256,by:actor.id,state:'pending'};
     t.rights.push(row);
     return row;
@@ -55,7 +63,7 @@ export const release={
     project(t,r.project,actor,at);
     check(r.state==='pending' && input.pin===r.pin,'REVIEW_HELD');
     r.state='rejected';
-    r.reason=text(input.reason);
+    r.reason=text(input.reason);r.reviewer=actor.id;r.reviewedAt=at;
     return r;
   }),
   holdRelease:op('sponsor',({t,input,at,actor})=>{

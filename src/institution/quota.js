@@ -18,6 +18,7 @@ export function mediaUsage(t) {
     seen.set(id,asset.sha256);
     total+=raw.length;
   }
+  for(const item of t.uploads??[])add(item.id,item,item.bytes);
   for(const item of t.media??[])add(item.id,item,item.bytes);
   for(const project of t.projects){
     for(const desks of [project.desks,...(project.history??[]).map(row=>row.outputs)]){

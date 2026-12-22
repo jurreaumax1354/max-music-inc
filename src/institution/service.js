@@ -1,3 +1,4 @@
+import {submissions} from './submissions.js';
 import { mediaUsage, reconcileMedia } from './quota.js';
 import { randomUUID } from 'node:crypto';
 import { check, project, Refusal, integer, operation as op } from '../enterprise/authority.js';
@@ -19,8 +20,18 @@ import { operations } from './operations.js';
 import { studio, progress, desks } from './studio.js';
 import { catalogue, playback, release } from './release.js';
 
-const commands={...identity,...workspaces,...commercial,...crm,brief:projects.brief,...intake,...stages,
-  ...assessments,...tasks,...operations,...studio,...release,
+const commands={...identity,
+  enroll:op(identity.enroll.role,ctx=>{
+    const applications=ctx.t.applications?.filter(a=>a.by===ctx.actor.id);
+    if(applications?.length){
+      const invite=ctx.t.invites.find(i=>i.id===ctx.input.invite);
+      const party=ctx.t.parties.find(p=>p.id===invite?.party);
+      const latest=applications.at(-1);
+      check(latest.state==='approved' && latest.name===party?.name,'APPLICATION_HELD');
+    }
+    return identity.enroll.run(ctx);
+  }),...workspaces,...commercial,...crm,brief:projects.brief,...intake,...stages,
+  ...assessments,...tasks,...operations,...submissions,...studio,...release,
   competencies:op(assessments.competencies.role,()=>taxonomy.map(card=>({...card,
     disposition:card.code==='R6'?'assessment-required':card.mode.startsWith('human')?'human-only':'disabled'}))),
   search:op('listener',({actor,t,input,at})=>catalogue(t,actor,at,typeof input.term==='string'?input.term.slice(0,120):'')),
@@ -61,6 +72,9 @@ function dashboard(s,who,at) {
   if(actor.role==='sponsor')records.control={owner:t.manifest.owner,operator:t.manifest.operator,
     delegatedUntil:t.delegatedUntil,transfer:t.transfer};
   if(['sponsor','icv'].includes(actor.role))records.projects=scoped.map(({id,title})=>({id,title}));
+  if(['artist','sponsor','reviewer'].includes(actor.role)){
+    records.applications=(t.applications??[]).filter(a=>actor.role!=='artist'||a.by===actor.id);
+  }
   if(manager) {
     Object.assign(records,{orders:t.orders,agreements:t.agreements,opportunities:t.opportunities,
       quotes:t.quotes,statements:t.statements,journal:t.journal,claims:t.claims,mandates:t.mandates,
@@ -74,6 +88,9 @@ function dashboard(s,who,at) {
   if(['reviewer','recovery'].includes(actor.role))records.checkpoints=t.restore;
   if(['artist','label'].includes(actor.role)){
     records.parties=t.parties.filter(p=>['artist','label'].includes(p.kind)).map(({id,name,kind})=>({id,name,kind}));
+    records.albums=(t.albums??[]).filter(a=>a.by===actor.id);
+    records.uploads=(t.uploads??[]).filter(u=>u.by===actor.id && permitted(u))
+      .map(({id,project,digest,bytes,size})=>({id,project,digest,bytes,size}));
     records.invites=t.invites.filter(i=>i.invitee===who);
     records.orders=t.orders.filter(permitted);
     records.mandates=t.mandates.filter(m=>m.members.includes(who));

@@ -51,4 +51,4 @@ createServer(async(req,res)=>{
     if(res.headersSent)return res.destroy();
     res.writeHead(503).end();
   }
-}).listen(port,'127.0.0.1');
+}).listen(port,'127.0.0.1',()=>console.log('Local institution ready'));

@@ -3,6 +3,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { editions } from '../src/listen/fixtures.js';
 
+// Only the explicit offline archive command may regenerate WP020.
+if (process.argv[2] !== '--local-only' || process.env.npm_lifecycle_event !== 'build:demo' ||
+    process.env.CI || process.env.WORKERS_CI) {
+  throw Error('WP020 is local-only. Use npm run build for max-music-inc.');
+}
+
 const output = fileURLToPath(new URL('../.wp020-build/',import.meta.url));
 const source = new URL('../src/demo/',import.meta.url);
 await mkdir(output,{recursive:true});

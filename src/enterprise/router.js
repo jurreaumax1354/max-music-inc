@@ -1,3 +1,4 @@
+import {authBudget} from '../platform/limits.js';
 import { readFileSync } from 'node:fs';
 import { equal, matchesPassword, sessionStore } from '../admin/session.js';
 import { check, Refusal } from './authority.js';
@@ -7,6 +8,7 @@ const files=new Map([
   ['/enterprise/style.css',['style.css','text/css']],
 ]);
 export function router(service,credentials,institution) {
+  const admit=authBudget();
   const sessions=sessionStore(institution?'mm_'+institution:'mm_enterprise','/enterprise');
   const entries=new Map(files);
   if(institution){
@@ -50,6 +52,7 @@ export function router(service,credentials,institution) {
       check(input && typeof input==='object' && !Array.isArray(input),'INVALID_REQUEST',422);
       check(length<=8192 || input.op==='intakeAsset','REQUEST_TOO_LARGE',413);
       if(path==='/enterprise/login') {
+        check(admit(res),'RATE_LIMIT',429);
         const credential=credentials.get(input.actor);
         check(credential && typeof input.key==='string' && input.key.length<=128 &&
           matchesPassword(credential,input.key),'SIGN_IN',401);

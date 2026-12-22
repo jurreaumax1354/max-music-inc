@@ -5,6 +5,8 @@ let state,token=0,monitor,url;
 const label=s=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 const stringify=value=>JSON.stringify(value,null,2);
 const schemas={
+  uploadPart:'project description upload',discardUpload:'project uploadId',saveAlbum:'project collection title',
+  applyArtist:'name evidence',decideArtist:'application accept reason',
   party:'kind name',invite:'party invitee',revokeInvite:'invite',enroll:'invite',
   mandate:'title members duration',approveMandate:'mandate',revokeMandate:'mandate',suspend:'actor',
   quote:'title cents',approveQuote:'quote',agreement:'project pool artistBps',approveAgreement:'agreement',
@@ -19,7 +21,7 @@ const schemas={
   holdRelease:'release reason',appealHold:'release evidence',decideAppeal:'release upheld reason',
   failDelivery:'release digest reason',retryDelivery:'release',
   serviceCase:'issue',closeCase:'ticket resolution',processEvents:'event',
-  returnWork:'project desk reason',acceptOrder:'project pin',listEdition:'project genre album art pin',
+  returnWork:'project desk reason',acceptOrder:'project pin',listEdition:'project genre title album collection position cover art pin',
   license:'release pin start end territory composition recording visual sync',
   distribute:'release',receive:'release digest',withdrawEdition:'release',dispute:'release evidence',
   resolveCase:'claim upheld reason',library:'queue position preference',
@@ -44,6 +46,7 @@ const defaults={
 function references(key,project){
   const r=state.records;
   const refs={
+    application:r.applications,collection:r.albums,uploadId:r.uploads,cover:r.media?.filter(a=>a.role==='artwork'),
     project:state.production?.map(p=>({id:p.project,title:p.title}))??r.projects,
     mandate:r.mandates,agreement:r.agreements,job:r.jobs,qualification:r.qualifications,
     assessment:r.assessments,invite:r.invites,order:r.orders,quote:r.quotes,opportunity:r.opportunities,
@@ -61,10 +64,10 @@ function fields(preset={}) {
   const keys=op.value==='produce'?'project desk '+(inputs[desk]??''):schemas[op.value]??'';
   for(const key of keys.split(' ').filter(Boolean)){
     const row=document.createElement('label');
-    row.textContent=label(key)+(key==='upload'?' · synthetic mono PCM16 WAV, 8 kHz, ≥2 s':'');
-    const initial=key==='desk' && op.value==='produce'?desk:preset[key]??defaults[key];
+    row.textContent=label(key)+(key==='upload'?(op.value==='uploadPart'?' · synthetic PNG or WAV; reselect same file after interruption':' · synthetic mono PCM16 WAV, 8 kHz, ≥2 s'):'');
+    const initial=key==='position' && op.value==='listEdition'?1:key==='desk' && op.value==='produce'?desk:preset[key]??defaults[key];
     const el=document.createElement(Array.isArray(initial)?'textarea':'input');
-    el.name=key;el.required=!['preference','album'].includes(key);
+    el.name=key;el.required=!['preference','album','collection','cover'].includes(key) && !(key==='title' && op.value==='listEdition');
     if(key==='upload')el.type='file';
     else if(['start','end'].includes(key)){
       el.type='datetime-local';
@@ -240,7 +243,25 @@ $('#action').onsubmit=guard(async()=>{
       el.type==='datetime-local'?Date.parse(el.value):el.tagName==='TEXTAREA'?JSON.parse(el.value):el.value;
   }
   const name=op.value;
-  const result=await request(name,input);
+  let result;
+  if(name==='discardUpload')input.upload=input.uploadId;
+  if(name==='uploadPart'){
+    const raw=atob(input.data);
+    if(!raw.length)throw Error('Empty file');
+    const file=$('#fields input[type=file]').files[0];
+    const format=file.name.toLowerCase().endsWith('.png')?'image/png':'audio/wav';
+    const prior=state.records.uploads.find(u=>u.project===input.project && u.digest===input.sha256);
+    const epoch=token;
+    for(let offset=prior?.bytes??0;offset<raw.length;offset+=4096){
+      if(epoch!==token)throw Error('Workspace changed');
+      const response=await send('action',{op:name,key:crypto.randomUUID(),revision:state.revision,
+        input:{project:input.project,description:input.description,format,size:raw.length,offset,
+          data:btoa(raw.slice(offset,offset+4096)),sha256:input.sha256}});
+      state.revision=response.revision;
+      result=response.data;
+      $('#message').textContent=Math.min(offset+4096,raw.length)+' / '+raw.length+' bytes';
+    }
+  }else result=await request(name,input);
   await refresh();
   if(name==='reviewOutput')showMedia(result);
   else if(name==='search')library(result);
