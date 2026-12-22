@@ -1,5 +1,6 @@
 import { shell } from '../platform/shell.js';
 import { initialize, setContext, continuity, exportAccount, revision } from './continuity.js';
+import {authBudget} from '../platform/limits.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStorage } from '../admin/storage.js';
@@ -50,6 +51,7 @@ export function createListener(root, policy, integrated=false, studio) {
   };
   const catalog = connect('catalog');
 
+  const admit=authBudget();
   const sessions = sessionStore('mm_listener', '/listen');
   const territory = process.env.MAX_MUSIC_TEST_TERRITORY ?? 'US';
   if (!['US', 'CA', 'GB'].includes(territory)) throw Error('Invalid test territory');
@@ -81,6 +83,13 @@ export function createListener(root, policy, integrated=false, studio) {
       return res.end(readFileSync(new URL(file, import.meta.url)));
     }
 
+    if(get && path==='/listen/cover' && studio){
+      const id=new URL(req.url,'http://localhost').searchParams.get('id');
+      const image=id && studio(territory,id,undefined,true);
+      if(!image)return deny(404);
+      res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store','Content-Length':image.length});
+      return res.end(req.method==='HEAD'?undefined:image);
+    }
     let input;
     if (req.method === 'POST' && path === '/listen/action') {
       if (req.headers['content-type'] !== 'application/json' ||
@@ -104,6 +113,7 @@ export function createListener(root, policy, integrated=false, studio) {
       || input?.premium || input?.subscription!==undefined)return reply(403,{error:'PAYMENT_DISABLED'});
     if (['create', 'login'].includes(action)) {
       if (active) return deny(409);
+      if(!admit(res))return deny(429);
       const user = library(data => {
         const account = identify(data, action, input);
         if (!account || account.status) return;

@@ -42,7 +42,7 @@ test('listener libraries and ordered playlists persist across process restart an
   await b.action('create', { name:'luna', password: randomUUID() });
   const { listener, releases } = await a.state();
   assert.deepEqual(listener.lists, []);
-  const [one, two] = releases[0].tracks;
+  const [one, two, three] = releases[0].tracks;
   await a.action('track', { track:one.id });
   await a.action('release', { id:releases[0].id });
   const { id } = (await a.action('new', { title:'Morning' })).lists[0];
@@ -50,7 +50,9 @@ test('listener libraries and ordered playlists persist across process restart an
   await a.action('add', { id, track:one.id });
   await a.action('add', { id, track:two.id });
   await a.action('add', { id, track:two.id }, 400);
+  await a.action('add',{id,track:three.id});
   await a.action('move', { id, track:two.id, direction:-1 });
+  assert.deepEqual((await a.action('remove',{id,track:three.id})).lists[0].tracks,[two.id,one.id]);
   for (const action of ['delete','add','rename','move','remove']) {
     await b.action(action, { id, title:'Other', track:one.id, direction:-1, name:'sol' }, 400);
   }

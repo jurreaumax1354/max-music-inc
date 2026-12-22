@@ -1,3 +1,18 @@
+import {service} from '../src/institution/service.js';
+import {deflateSync,crc32} from 'node:zlib';
+function chunk(kind,data) {
+  const result=Buffer.alloc(12+data.length);
+  result.writeUInt32BE(data.length);
+  result.write(kind,4);
+  data.copy(result,8);
+  result.writeUInt32BE(crc32(result.subarray(4,-4)),result.length-4);
+  return result;
+}
+function cover(pixels=[0,14,200,100]) {
+  const header=Buffer.from('00000001000000010802000000','hex');
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),
+    chunk('IDAT',deflateSync(Buffer.from(pixels))),chunk('IEND',Buffer.alloc(0))]);
+}
 import { createServer } from 'node:http';
 import { prepareListener } from '../src/listen/bootstrap.js';
 import { createListener } from '../src/listen/http.js';
@@ -46,6 +61,11 @@ for(const model of models)test('Integrated free project through recall: '+model.
     const party=sponsor('party',{kind,name:kind});
     parties[kind]=party.id;
     const invite=sponsor('invite',{party:party.id,invitee:kind});
+    if(kind==='artist'){
+      const application=call('artist','applyArtist',{name:kind,evidence:'Synthetic identity'}).id;
+      assert.throws(()=>call('artist','enroll',{invite:invite.id}),/APPLICATION_HELD/);
+      reviewer('decideArtist',{application,accept:true,reason:'Verified local record'});
+    }
     call(kind,'enroll',{invite:invite.id});
   }
   call('artist','artistProfile',{bio:'Original artist'});
@@ -73,7 +93,14 @@ for(const model of models)test('Integrated free project through recall: '+model.
   call('icv','tool',{job,tool:'metadata-v1'});
   reviewer('acceptTask',{job});
   const raw=wave(i=>Math.sin(i/8)*6000);
-  const asset=producer('intakeAsset',{project,data:raw.toString('base64'),sha256:checksum(raw),format:'audio/wav',
+  let asset;
+  if(model.model==='max-owned'){
+    for(let offset=0;offset<raw.length;offset+=4096){
+      asset=call('artist','uploadPart',{project,description:'Synthetic capture',format:'audio/wav',
+        offset,size:raw.length,data:raw.subarray(offset,offset+4096).toString('base64'),sha256:checksum(raw)});
+    }
+    assert.equal(asset.sha256,checksum(raw));
+  }else asset=producer('intakeAsset',{project,data:raw.toString('base64'),sha256:checksum(raw),format:'audio/wav',
     credit:parties.artist,description:'Local take',role:'stem',provenance:{source:'synthetic',reference:'take'}});
   reviewer('reviewAsset',{asset:asset.id,accept:true,sha256:asset.sha256,evidence:'PCM inspected'});
   const {id:stage}=producer('stage',{project,cameras:[{name:'A',x:1,z:8},{name:'B',x:-1,z:9}],
@@ -114,9 +141,40 @@ for(const model of models)test('Integrated free project through recall: '+model.
   assert.equal(s.state('reviewer').metrics.recordedBytes,expectedBytes);
   call('label','acceptOrder',{project,pin});
   assert.throws(()=>call('finance','invoice'),/ACTION_DENIED/);
+  const submit=(op,input)=>call('artist',op,input);
+  const png=cover();
+  const part={project,format:'image/png',sha256:checksum(png),size:png.length,description:'Synthetic cover',
+    data:png.subarray(0,20).toString('base64'),offset:0};
+  const interrupted=service(fn=>store(data=>{fn(data);throw Error('interrupted');}),clock);
+  const interrupt=(actor,op,input)=>{
+    const revision=s.state(actor).revision;
+    assert.throws(()=>interrupted.execute(actor,{op,input,revision,key:randomUUID()}),/interrupted/);
+    assert.equal(s.state(actor).revision,revision);
+  };
+  interrupt('artist','uploadPart',part);
+  submit('uploadPart',part);
+  assert.throws(()=>submit('uploadPart',part),/OFFSET_CONFLICT/);
+  const reopenedUpload=initialize(dir,model,clock).service.state('artist').records.uploads[0];
+  assert.equal(reopenedUpload.bytes,20);
+  const last={...part,offset:20,data:png.subarray(20).toString('base64')};
+  assert.throws(()=>submit('uploadPart',{...last,data:Buffer.alloc(png.length-20).toString('base64')}),/PNG/);
+  interrupt('artist','uploadPart',last);
+  const image=submit('uploadPart',last);
+  assert.equal(s.state('artist').records.uploads.length,0);
+  assert.throws(()=>submit('uploadPart',{...part,data:png.toString('base64')}),/DUPLICATE_ASSET/);
+  const collection=submit('saveAlbum',{project,title:'Draft'}).id;
+  submit('saveAlbum',{project,title:'Sunrise',collection});
+  const draft={project,pin,genre:'Jazz',collection,position:1,cover:image.id,art:2};
+  assert.throws(()=>submit('listEdition',draft),/COVER_HELD/);
+  reviewer('reviewAsset',{asset:image.id,sha256:image.sha256,accept:true,evidence:'Approved synthetic art'});
   const rejected=call('editor','listEdition',{project,pin,genre:'Jazz'});
   reviewer('rejectEdition',{release:rejected.id,pin,reason:'Missing collection'});
-  const {id:release}=call('artist','listEdition',{project,pin,genre:'Jazz',album:'Sunrise',art:2});
+  interrupt('artist','listEdition',draft);
+  const {id:release}=submit('listEdition',draft);
+  assert.throws(()=>submit('saveAlbum',{project,title:'Change',collection}),/ALBUM_PINNED/);
+  const grant={release,pin,start:now+1,end:now+30000,territory:'US',composition:'C',recording:'R',visual:'V',sync:'S'};
+  assert.throws(()=>reviewer('license',{...grant,pin:'wrong'}),/RIGHTS_HELD/);
+  interrupt('reviewer','license',grant);
   assert.throws(()=>reviewer('license',{release,pin,premium:true}),/PAYMENT_DISABLED/);
   reviewer('license',{release,pin,start:now+1,end:now+30000,territory:'US',premium:false,
     composition:'C',recording:'R',visual:'V',sync:'S'});
@@ -159,6 +217,8 @@ for(const model of models)test('Integrated free project through recall: '+model.
     cookie=login.headers.get('set-cookie').split(';')[0];
     assert.ok((await state()).listener.tracks.includes(project));
   }
+  const artwork=()=>fetch(base+'cover?id='+release);
+  assert.deepEqual(Buffer.from(await (await artwork()).arrayBuffer()),png);
   const stream=()=>fetch(base+'audio?id='+release,{headers:{cookie,range:'bytes=0-3'}});
   const rangeResponse=await stream();
   assert.equal(rangeResponse.status,206);
@@ -172,6 +232,7 @@ for(const model of models)test('Integrated free project through recall: '+model.
   const retry=call('editor','retryDelivery',{release});
   assert.throws(()=>call('industry','receive',{release,digest:delivery.digest}),/RECEIPT_HELD/);
   call('industry','receive',{release,digest:retry.digest});
+  assert.throws(()=>call('industry','receive',{release,digest:retry.digest}),/RECEIPT_HELD/);
   listener('library',{queue:[release],position:100,preference:'Jazz'});
   const key=randomUUID();
   const input={release,consent:true};
@@ -184,22 +245,35 @@ for(const model of models)test('Integrated free project through recall: '+model.
     {input:Buffer.from(video.asset.data,'base64'),timeout:8000});
   assert.equal(decoded.status,0);
   assert.equal(decoded.stderr.toString(),'');
+  const currentState=await state();
+  const headers={cookie,'x-listener-csrf':currentState.csrf};
+  for(const action of ['trial','premium','subscribe','checkout','payment','charge','purchase','payout','settle']){
+    assert.equal((await post({action,revision:currentState.revision},headers)).status,403);
+  }
+  assert.equal((await state()).revision,currentState.revision);
   const claim=call('artist','dispute',{release,evidence:'Review'});
   assert.throws(()=>listener('play',input),/PLAYBACK_HELD/);
+  assert.equal((await stream()).status,403);
+  assert.equal((await artwork()).status,404);
+  assert.equal((await state()).releases.some(r=>r.id===release),false);
   reviewer('resolveCase',{claim:claim.id,upheld:false,reason:'Verified'});
+  interrupt('finance','reconcile',{release});
   const statement=call('finance','reconcile',{release});
   assert.equal(statement.units,101);
   reviewer('close',{statement:statement.id});
   assert.equal(s.state('finance').records.journal[0].entries.reduce((n,x)=>n+x.units,0),0);
+  assert.equal(publicView('US',release,'bytes=999999-').status,416);
   reviewer('withdrawEdition',{release});
   assert.equal(publicView('US',release),undefined);
   assert.equal((await stream()).status,403);
+  assert.equal((await artwork()).status,404);
   assert.ok(!(await state()).releases.some(r=>r.id===release));
   assert.throws(()=>listener('play',input),/PLAYBACK_HELD/);
   assert.equal(call('listener','play',input,key),undefined);
   assert.deepEqual(s.state('listener').queue,[]);
   const [first,second]=s.state('support').records.events;
   assert.throws(()=>call('support','processEvents',{event:second.id}),/SEQUENCE_GAP/);
+  interrupt('support','processEvents',{event:first.id});
   call('support','processEvents',{event:first.id});
   assert.ok(call('support','processEvents',{event:first.id}).duplicate);
   const pending=producer('assign',{project,qualification:q.qualification});
@@ -207,6 +281,8 @@ for(const model of models)test('Integrated free project through recall: '+model.
   assert.equal(s.state('producer').records.jobs.find(j=>j.id===pending.id).state,'held');
   assert.throws(()=>producer('assign',{project,qualification:q.qualification}),/UNQUALIFIED/);
   assert.throws(()=>call('icv','tool',{job:pending.id,tool:'metadata-v1'}),/LEASE_DENIED/);
+  sponsor('suspend',{actor:'artist'});
+  assert.throws(()=>s.state('artist'),/SESSION_REVOKED/);
   const stageCopy=call('recovery','checkpoint');
   reviewer('approveCheckpoint',{checkpoint:stageCopy.id,tip:stageCopy.tip});
   const path=join(root,'copy');

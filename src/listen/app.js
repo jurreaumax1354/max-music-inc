@@ -9,6 +9,18 @@ const translations={
 const preference=new URLSearchParams(location.search).get('lang')??navigator.language.split('-')[0];
 const locale=Object.hasOwn(translations,preference)?preference:'en';
 const messages=translations[locale];
+const strings={
+  es:['Buscar música','Iniciar sesión','Crear perfil','Alias','Contraseña','Cerrar','Resultados','Canciones','Novedades','Reintentar','No se pudo cargar la música','Sin resultados','Biblioteca','Listas','Clasificación local','Según tus géneros','Cola','Perfil','Reproducciones recientes','Estudio'],
+  ar:['ابحث عن موسيقى','تسجيل الدخول','إنشاء حساب','الاسم المستعار','كلمة المرور','إغلاق','نتائج البحث','المقاطع','الإصدارات الجديدة','إعادة المحاولة','تعذر تحميل الموسيقى','لا توجد نتائج','المكتبة','قوائم التشغيل','الترتيب المحلي','حسب الأنواع المحفوظة','قائمة الانتظار','الملف الشخصي','الاستماع الأخير','الاستوديو']
+};
+const tr=(i,fallback)=>strings[locale]?.[i]??fallback;
+const rtl=locale==='ar';
+document.documentElement.dir=rtl?'rtl':'ltr';
+search.placeholder=tr(0,search.placeholder);
+search.setAttribute('aria-label',tr(0,'Search music'));
+dialog.setAttribute('aria-labelledby','dialog-heading');
+main.tabIndex=-1;
+
 $('nav').lang=locale;
 $('nav').dir=locale==='ar'?'rtl':'ltr';
 const paths = {
@@ -40,7 +52,8 @@ const empty = text => `<div class="empty">${text}</div>`;
 const heading = (title,link='') => `<div class="heading"><h2>${title}</h2>${link ? `<a class="more" href="#${link}">View all ${icon('right')}</a>`:''}</div>`;
 const label = { restricted:'Restricted', incomplete:'Incomplete', unavailable:'Unavailable' };
 const tag = state => label[state] ? `<span class="badge">${label[state]}</span>` : '';
-const photo = r => `<img src="/listen/art/${r.art}" alt="" width="300">`;
+const artwork=r=>r.cover?'/listen/cover?id='+encodeURIComponent(r.id):'/listen/art/'+r.art;
+const photo = r => `<img src="${artwork(r)}" alt="" width="300">`;
 const relLink = r => '#release/'+r.id;
 const mini = t => `<div class="mini">${photo(t.release)}<div><a class="title" href="#track/${t.id}">${esc(t.title)}</a><span class="small">${esc(t.release.artist)}</span></div></div>`;
 let releases=[], tracks=[], listener, csrf, current, queue=[], slide=0, shuffled=false, genre='All';
@@ -169,14 +182,14 @@ window.addEventListener('pageshow',e=>{
 function home() {
   const r=featured()[slide];
   return `<section class="hero">
-    <img src="/listen/art/${slide?r.art:0}" alt="">
+    <img src="${slide?artwork(r):'/listen/art/0'}" alt="">
     <div class="copy"><div class="tag">${icon('wave')} Featured release</div>
     <h1><a href="${relLink(r)}">${esc(r.title)}</a></h1>
     <div class="metadata">${r.album?'<a href="#album/'+r.id+'">'+esc(r.album)+'</a> · ':''}<a href="#artist/${r.id}"><b>${esc(r.artist)}</b></a><i class="dot"></i>${r.type.toUpperCase()}<i class="dot"></i>${esc(r.genre)}</div>
     <div class="actions">${playBtn(r.tracks[0],true)}${save(r.id,true,'circle')}${enterRoom(r)}</div></div>
     <div class="slides flex"><div class="flex dashes">${featured().map((_,i)=>btn('slide','Feature '+(i+1),'',i,i===slide?'current':'')).join('')}</div>
     ${btn('back','Previous feature','left','','circle')}${btn('forward','Next feature','right','','circle')}</div></section>
-    ${heading('New releases','browse')}${cards(releases.slice(1,7),true)}
+    ${heading(tr(8,'New releases'),'browse')}${cards(releases.slice(1,7),true)}
     ${heading('Top tracks','tracks')}<div class="cols">${rows(tracks.slice(0,6))}</div>`;
 }
 let sleeve;
@@ -184,7 +197,7 @@ function albumCover(r) {
   const eligible=r.tracks.every(t=>t.version);
   const key=eligible?[r.id,r.art,...r.tracks.map(t=>t.version)].join(':'):'';
   return `<div class="coverbox" data-key="${key}">
-    <img src="/listen/art/${r.art}" alt="${esc(r.title)} album cover">
+    <img src="${artwork(r)}" alt="${esc(r.title)} album cover">
     ${eligible?`<button class="show3d" data-do="sleeve">${icon('cube')} View in 3D</button>
     <span class="cover-status" role="status"></span>`:''}</div>`;
 }
@@ -258,7 +271,7 @@ function playlists(id) {
       <div class="actions">${btn('pick','Add tracks','plus','','pill','Add tracks')}${btn('rename','Rename playlist','',id,'pill secondary','Rename')}${btn('delete','Delete playlist','',id,'pill secondary','Delete')}</div></section>`+
       rows(p.tracks.map(track).filter(Boolean),p);
   }
-  return heading('Your playlists')+btn('new','New playlist','plus','','pill','New playlist')+
+  return heading(tr(13,'Your playlists'))+btn('new','New playlist','plus','','pill','New playlist')+
     '<br>'+ (listener.lists.map(p=>`<a class="list-link" href="#playlists/${p.id}">${icon('playlists')}${esc(p.title)}<span class="small">${p.tracks.length} tracks</span>${icon('right')}</a>`).join('')||empty('Create your first playlist to collect tracks.'));
 }
 function page(route,id) {
@@ -267,7 +280,7 @@ function page(route,id) {
   if(route==='album'){
     const selected=releases.find(r=>r.id===id);
     if(!selected?.album)return empty('Album unavailable');
-    return heading(esc(selected.album))+rows(tracks.filter(t=>t.release.artistId===selected.artistId && t.release.album===selected.album));
+    return heading(esc(selected.album))+rows(tracks.filter(t=>t.release.artistId===selected.artistId && t.release.collection===selected.collection && t.release.album===selected.album).sort((a,b)=>a.release.position-b.release.position));
   }
   if(route==='payments')return empty('<span lang="'+locale+'" dir="auto">'+messages.disabled+'</span>');
   if (route==='search') {
@@ -276,9 +289,9 @@ function page(route,id) {
     const eligible = t => Boolean(t.version);
     const albums=releases.filter(r=>match(r) && r.tracks.some(eligible));
     const results=tracks.filter(t=>eligible(t) && (match(t.release)||t.title.toLowerCase().includes(q)));
-    return heading('Search results')+(results.length?
-      (albums.length?heading('Releases')+cards(albums):'')+heading('Tracks')+rows(results):
-      empty('No matches for “'+esc(search.value)+'”. Try a different track, release or artist.'));
+    return heading(tr(6,'Search results'))+(results.length?
+      (albums.length?heading('Releases')+cards(albums):'')+heading(tr(7,'Tracks'))+rows(results):
+      empty(tr(11,'No matches')+' · '+esc(search.value)));
   }
   if (route==='browse') {
     const genres=['All',...new Set(releases.map(r=>r.genre))];
@@ -288,8 +301,8 @@ function page(route,id) {
     const suggestions=items.filter(r=>r.tracks.some(t=>t.version)&&favorites.has(r.genre)&&!listener.releases.includes(r.id));
     const ranked=chart.map(track).filter(t=>t && items.includes(t.release));
     return heading(messages.browse)+studioLink+
-      (ranked.length?heading('Local chart')+rows(ranked):'')+
-      (suggestions.length?heading('Based on saved genres')+cards(suggestions):'')+'<div class="chips">'+genres.map(g=>btn('genre',g,'',g,'pill'+(genre===g?'':' secondary'),esc(g))).join('')+'</div>'+cards(items);
+      (ranked.length?heading(tr(14,'Local chart'))+rows(ranked):'')+
+      (suggestions.length?heading(tr(15,'Based on saved genres'))+cards(suggestions):'')+'<div class="chips">'+genres.map(g=>btn('genre',g,'',g,'pill'+(genre===g?'':' secondary'),esc(g))).join('')+'</div>'+cards(items);
   }
   if(route==='artist'){
     const selected=releases.find(r=>r.id===id);
@@ -302,11 +315,11 @@ function page(route,id) {
   if (route==='release') return detail(releases.find(r=>r.id===id));
   if (route==='track') return detail(track(id)?.release,track(id));
   if (route==='tracks') return heading('All tracks')+rows(tracks);
-  if (route==='queue') return heading('Play queue')+rows(findQueue());
+  if (route==='queue') return heading(tr(16,'Play queue'))+rows(findQueue());
   if (['library','playlists'].includes(route)&&!listener)
     return empty('<h2>Sign in to your '+route+'</h2><p>Keep your favorite music together in this local preview.</p>'+btn('login','Sign in','','','pill','Sign in'));
-  if (route==='library') return heading('Your library')+
-    (recent.length?heading('Recent previews')+rows(recent.map(track).filter(Boolean)):'')+
+  if (route==='library') return heading(tr(12,'Your library'))+
+    (recent.length?heading(tr(18,'Recent previews'))+rows(recent.map(track).filter(Boolean)):'')+
     heading('Saved releases')+
     cards(releases.filter(r=>listener.releases.includes(r.id)))+heading('Saved tracks')+rows(listener.tracks.map(track).filter(Boolean));
   if (route==='playlists') return playlists(id);
@@ -316,10 +329,10 @@ const route = () => (location.hash.slice(1)||'home').split('/');
 const institution = $('#institution');
 function render() {
   const [view,id]=route();
-  $('nav').innerHTML=Object.entries({home:messages.home,browse:messages.browse,library:messages.library,playlists:messages.playlists,...(institution?{studio:'Studio'}:{})})
+  $('nav').innerHTML=Object.entries({home:messages.home,browse:messages.browse,library:messages.library,playlists:messages.playlists,...(institution?{studio:tr(19,'Studio')}:{})})
     .map(([key,name])=>`<a ${view===key?'aria-current="page"':''} class="${view===key?'selected':''}" href="#${key}">${icon(key==='studio'?'wave':key)}${name}</a>`).join('');
-  $('#account').innerHTML=btn(listener?'profile':'login', listener?'Listener profile':'Sign in','user','','pill secondary',
-    listener?`<span class="ell">${esc(listener.name)}</span>`:'Sign in');
+  $('#account').innerHTML=btn(listener?'profile':'login', listener?tr(17,'Listener profile'):tr(1,'Sign in'),'user','','pill secondary',
+    listener?`<span class="ell">${esc(listener.name)}</span>`:tr(1,'Sign in'));
   const active=view==='room' && resolveRoom(releases);
   if (room && active?.key===room.key && room.route===location.hash) return player();
   closeRoom();
@@ -354,6 +367,7 @@ window.onhashchange=()=>{
   const leavingRoom=Boolean(room);
   render();
   if (leavingRoom) $('.room-entry')?.focus({preventScroll:true});
+  if (!leavingRoom && document.activeElement!==search && !main.hidden) main.focus({preventScroll:true});
   scrollTo(0,0);
 };
 search.oninput=()=>{
@@ -515,18 +529,19 @@ setInterval(async ()=>{
 },3000);
 
 function modal(title,content) {
-  dialog.innerHTML=btn('close','Close','close','','close')+'<div class="tag">MAX MUSIC INC.</div><h2>'+title+'</h2>'+content+'<p class="error" role="alert"></p>';
+  dialog.innerHTML=btn('close',tr(5,'Close'),'close','','close')+'<div class="tag">MAX MUSIC INC.</div><h2 id="dialog-heading">'+title+'</h2>'+content+'<p class="error" role="alert"></p>';
   if (!dialog.open) dialog.showModal();
 }
 function auth(create=false, callback) {
   afterLogin=callback;
-  const text=create?'Create listener':'Sign in';
-  modal(text,`<p>Synthetic previews only. Use a made-up alias and a unique local test passphrase.</p>
-    <form data-form="${create?'create':'login'}"><label>Listener alias
+  const switchLabel=create?tr(1,'Sign in'):tr(2,'Create local listener');
+  const text=create?tr(2,'Create listener'):tr(1,'Sign in');
+  modal(text,`<p>${locale==='ar'?'معاينات تجريبية فقط. استخدم اسماً مستعاراً وكلمة مرور خاصة بالاختبار.':locale==='es'?'Solo pruebas. Usa un alias ficticio y una contraseña única de prueba.':'Synthetic previews only. Use a made-up alias and a unique local test passphrase.'}</p>
+    <form data-form="${create?'create':'login'}"><label>${tr(3,'Listener alias')}
     <input required name="name" pattern="[a-z][a-z0-9\\-]{2,23}" placeholder="3–24 lowercase letters, digits or dashes" autocomplete="off"></label>
-    <label>Passphrase<input type="password" name="password" placeholder="16–128 characters" required minlength="16" maxlength="128" autocomplete="${create?'new':'current'}-password"></label>
+    <label>${tr(4,'Passphrase')}<input type="password" name="password" placeholder="16–128 characters" required minlength="16" maxlength="128" autocomplete="${create?'new':'current'}-password"></label>
     <button class="pill">${text}</button></form>`+
-    btn(create?'login':'create',create?'Sign in':'Create local listener','','','link',create?'Already a listener? Sign in':'Create a local listener'));
+    btn(create?'login':'create',switchLabel,'','','link',switchLabel));
 }
 function editList(id) {
   modal(id?'Rename playlist':'New playlist',`<form data-form="${id?'rename':'new'}" data-id="${id||''}">
@@ -658,6 +673,6 @@ document.onclick=e=>{
 async function start() {
   main.innerHTML=empty('Loading music…');
   try { await refresh(); }
-  catch { main.innerHTML=empty('Music could not load.'+btn('retry','Retry','','','pill','Retry')); }
+  catch { main.innerHTML=empty(tr(10,'Music could not load.')+btn('retry',tr(9,'Retry'),'','','pill',tr(9,'Retry'))); }
 }
 start();

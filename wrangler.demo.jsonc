@@ -5,7 +5,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "build": {
-    "command": "npm run build"
+    "command": "node scripts/build-demo.js"
   },
   "d1_databases": [
     {
