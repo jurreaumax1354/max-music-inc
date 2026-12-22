@@ -1,0 +1,30 @@
+<section id="institution" class="wrap" hidden>
+<section id="entry">
+<div class="hero"><img src="/listen/art/0" alt=""><div class="copy">
+<p class="tag">Creative operations</p>
+<h1>Production Studio</h1>
+<p>Work on a project or play your institution’s licensed releases.</p>
+</div></div>
+<form id="login" method="post">
+<label>Institution role<input name="actor" placeholder="e.g. producer or listener" autocomplete="username" required></label>
+<label>Local access key<input type="password" name="key" autocomplete="current-password" required></label>
+<button class="pill">Open workspace</button></form>
+<p>Free local access only. Payments and subscriptions are unavailable.</p>
+<p>Use your local institution key, separate from your listener profile. Synthetic productions only.</p></section>
+<section id="workspace" hidden>
+<div class="studio-bar"><h2 id="who"></h2><button id="refresh">Refresh</button><button id="logout">Sign out</button></div>
+<section id="productions"></section>
+<section id="library"></section>
+<section id="player" hidden><video controls playsinline></video>
+<canvas width="128" height="72" aria-label="Interactive camera view"></canvas>
+<label>Explore frame<input type="range" min="0" max="15"></label><p id="caption"></p></section>
+<div class="columns"><form id="action">
+<label>Workspace action<select id="operation"></select></label>
+<div id="fields"></div><button class="pill">Submit</button>
+</form>
+<section><h3>Last result</h3><pre id="result"></pre>
+<details><summary>Workspace records</summary><pre id="records"></pre></details>
+<details><summary>Audit</summary><pre id="audit"></pre></details></section></div>
+</section>
+<p id="message" role="status"></p>
+</section>

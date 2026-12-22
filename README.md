@@ -13,7 +13,13 @@ NODE_ENV=development npm start
 npm test
 ```
 
-`npm run build` generates the restricted Cloudflare demo assets in `.wp020-build/public`; Wrangler runs this build command before deployment.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:869d3eb4b2340e41eb92fac1cfb2af6c24f52f22afb3d42f0482acb2ec5b5d43 -->
+
+`npm run build` prepares the canonical listener and Studio in `.platform-build/public`. Run `npm run build:demo` only for historical WP020. The Worker requires a separately qualified private PLATFORM backend. For local evaluation follow docs/institution.md.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The local entry point is `http://127.0.0.1:3000/`. `GET /healthz` checks process response; `GET /readyz` reports readiness of the local foundation only. Override `PORT` with an available local port if needed. The runtime refuses production mode and shuts down on SIGINT or SIGTERM.
 

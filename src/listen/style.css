@@ -261,3 +261,8 @@ h1,h2{overflow-wrap:anywhere}
   .room h1{font-size:32px}
   .room-panel canvas{height:clamp(250px,100vh - 405px,420px)}
 }
+
+:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important }
+}

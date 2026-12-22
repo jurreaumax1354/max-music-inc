@@ -6,14 +6,24 @@ const files=new Map([
   ['/enterprise',['index.html','text/html']], ['/enterprise/app.js',['app.js','text/javascript']],
   ['/enterprise/style.css',['style.css','text/css']],
 ]);
-export function router(service,credentials) {
-  const sessions=sessionStore('mm_enterprise','/enterprise');
+export function router(service,credentials,institution) {
+  const sessions=sessionStore(institution?'mm_'+institution:'mm_enterprise','/enterprise');
+  const entries=new Map(files);
+  if(institution){
+    entries.delete('/enterprise');
+    entries.set('/enterprise/app.js',['../../institution/app.js','text/javascript']);
+    entries.set('/enterprise/studio.css',['../../institution/studio.css','text/css']);
+  }
   return async(req,res,path)=>{
     const respond=(status,value)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(value));
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
-    const file=files.get(path);
+    if(institution)res.setHeader('Content-Security-Policy',
+      "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    if(institution && path==='/enterprise' && req.method==='GET')
+      return res.writeHead(302,{Location:'/listen#studio'}).end();
+    const file=entries.get(path);
     if(req.method==='GET' && file)return res.writeHead(200,{'Content-Type':file[1]})
       .end(readFileSync(new URL('ui/'+file[0],import.meta.url)));
     try {
@@ -46,7 +56,7 @@ export function router(service,credentials) {
         service.state(input.actor);
         res.setHeader('Set-Cookie',sessions.issue(id,input.actor));return respond(200,{ok:true});
       }
-      check(active && equal(req.headers['x-enterprise-csrf'],active.csrf),'SIGN_IN',401);
+      check(sessions.valid(id,active) && equal(req.headers['x-enterprise-csrf'],active.csrf),'SIGN_IN',401);
       if(path==='/enterprise/logout') {
         res.setHeader('Set-Cookie',sessions.end(id));return respond(200,{ok:true});
       }
