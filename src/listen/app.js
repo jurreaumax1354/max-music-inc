@@ -1,6 +1,16 @@
 import { resolveRoom } from '/listen/room-config.js';
 const $ = selector => document.querySelector(selector);
 const main = $('main'), audio = $('audio'), dialog = $('dialog'), search = $('.search input');
+const translations={
+  en:{home:'Home',browse:'Browse',library:'Library',playlists:'Playlists',disabled:'Payments and subscriptions are unavailable. No charge was made.'},
+  ar:{home:'الرئيسية',browse:'استكشف',library:'المكتبة',playlists:'قوائم التشغيل',disabled:'المدفوعات والاشتراكات غير متاحة. لم يتم تحصيل أي مبلغ.'},
+  es:{home:'Inicio',browse:'Explorar',library:'Biblioteca',playlists:'Listas',disabled:'Pagos y suscripciones no disponibles. No se realizó ningún cobro.'}
+};
+const preference=new URLSearchParams(location.search).get('lang')??navigator.language.split('-')[0];
+const locale=Object.hasOwn(translations,preference)?preference:'en';
+const messages=translations[locale];
+$('nav').lang=locale;
+$('nav').dir=locale==='ar'?'rtl':'ltr';
 const paths = {
   cube:'M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5',
   reset:'M4 11a8 8 0 1 1 2 7M4 4v7h7',
@@ -24,8 +34,8 @@ const paths = {
 const icon = key => `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="${['play','pause','next','prev'].includes(key)?'currentColor':'none'}"><path d="${paths[key]}"/></svg>`;
 const esc = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn = (action,label,image,id='',cls='',text='') =>
-  `<button type="button" data-do="${action}" data-id="${id}" aria-label="${esc(label)}" title="${esc(label)}" class="${cls}">${image?icon(image):''}${text}</button>`;
-const clock = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  `<button type="button" data-do="${action}" data-id="${esc(String(id))}" aria-label="${esc(label)}" title="${esc(label)}" class="${cls}">${image?icon(image):''}${text}</button>`;
+const clock = s => Math.floor(s/60).toLocaleString(locale)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const empty = text => `<div class="empty">${text}</div>`;
 const heading = (title,link='') => `<div class="heading"><h2>${title}</h2>${link ? `<a class="more" href="#${link}">View all ${icon('right')}</a>`:''}</div>`;
 const label = { restricted:'Restricted', incomplete:'Incomplete', unavailable:'Unavailable' };
@@ -46,7 +56,7 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>$('#toast').hidden=true,4000);
 }
-let recent=[], revision, resume, usageConsent, writes=Promise.resolve(), saving;
+let recent=[], chart=[], revision, resume, usageConsent, writes=Promise.resolve(), saving;
 function api(body) {
   if (!body) return request();
   const token=csrf;
@@ -162,7 +172,7 @@ function home() {
     <img src="/listen/art/${slide?r.art:0}" alt="">
     <div class="copy"><div class="tag">${icon('wave')} Featured release</div>
     <h1><a href="${relLink(r)}">${esc(r.title)}</a></h1>
-    <div class="metadata"><b>${esc(r.artist)}</b><i class="dot"></i>${r.type.toUpperCase()}<i class="dot"></i>${r.genre}</div>
+    <div class="metadata">${r.album?'<a href="#album/'+r.id+'">'+esc(r.album)+'</a> · ':''}<a href="#artist/${r.id}"><b>${esc(r.artist)}</b></a><i class="dot"></i>${r.type.toUpperCase()}<i class="dot"></i>${esc(r.genre)}</div>
     <div class="actions">${playBtn(r.tracks[0],true)}${save(r.id,true,'circle')}${enterRoom(r)}</div></div>
     <div class="slides flex"><div class="flex dashes">${featured().map((_,i)=>btn('slide','Feature '+(i+1),'',i,i===slide?'current':'')).join('')}</div>
     ${btn('back','Previous feature','left','','circle')}${btn('forward','Next feature','right','','circle')}</div></section>
@@ -234,7 +244,7 @@ function detail(r,t) {
     incomplete:'Incomplete release. Audio has not been provided.',unavailable:'This recording is currently unavailable.' };
   return `<section class="detail">${t?photo(r):albumCover(r)}<div><div class="tag">${t?'Recording':r.type}</div>
     <h1>${esc(first===t?t.title:r.title)}</h1>
-    <div class="metadata"><b>${esc(r.artist)}</b><i class="dot"></i>${r.genre}<i class="dot"></i>${t?clock(t.duration/1000):r.tracks.length+' track'+(r.tracks.length===1?'':'s')}</div>
+    <div class="metadata">${r.album?'<a href="#album/'+r.id+'">'+esc(r.album)+'</a> · ':''}<a href="#artist/${r.id}"><b>${esc(r.artist)}</b></a><i class="dot"></i>${esc(r.genre)}<i class="dot"></i>${t?clock(t.duration/1000):r.tracks.length+' track'+(r.tracks.length===1?'':'s')}</div>
     <p>${t?`Track ${t.position} on <a href="${relLink(r)}">${esc(r.title)}</a> · `:''}Synthetic preview</p>
     <div class="actions">${playBtn(first,true)}${save(t?t.id:r.id,!t,'circle')}${t?btn('add','Add to playlist','plus',t.id,'circle'):enterRoom(r,true)}</div>
     ${first.version?'':'<p>'+notes[first.state]+'</p>'}</div></section>
@@ -254,10 +264,16 @@ function playlists(id) {
 function page(route,id) {
   visible=[];
   if (!releases.length) return empty('No synthetic releases available.');
+  if(route==='album'){
+    const selected=releases.find(r=>r.id===id);
+    if(!selected?.album)return empty('Album unavailable');
+    return heading(esc(selected.album))+rows(tracks.filter(t=>t.release.artistId===selected.artistId && t.release.album===selected.album));
+  }
+  if(route==='payments')return empty('<span lang="'+locale+'" dir="auto">'+messages.disabled+'</span>');
   if (route==='search') {
     const q=search.value.trim().toLowerCase();
-    const match = r => (r.title+' '+r.artist).toLowerCase().includes(q);
-    const eligible = t => usageConsent===undefined || Boolean(t.version);
+    const match = r => (r.title+' '+r.artist+' '+r.genre+' '+(r.album??'')).toLowerCase().includes(q);
+    const eligible = t => Boolean(t.version);
     const albums=releases.filter(r=>match(r) && r.tracks.some(eligible));
     const results=tracks.filter(t=>eligible(t) && (match(t.release)||t.title.toLowerCase().includes(q)));
     return heading('Search results')+(results.length?
@@ -267,7 +283,20 @@ function page(route,id) {
   if (route==='browse') {
     const genres=['All',...new Set(releases.map(r=>r.genre))];
     const items=releases.filter(r=>genre==='All'||r.genre===genre);
-    return heading('Browse music')+'<div class="chips">'+genres.map(g=>btn('genre',g,'',g,'pill'+(genre===g?'':' secondary'),g)).join('')+'</div>'+cards(items);
+    const studioLink=institution?'<a class="pill secondary" href="#studio">Institution releases · Studio</a>':'';
+    const favorites=new Set(releases.filter(r=>listener?.releases.includes(r.id)).map(r=>r.genre));
+    const suggestions=items.filter(r=>r.tracks.some(t=>t.version)&&favorites.has(r.genre)&&!listener.releases.includes(r.id));
+    const ranked=chart.map(track).filter(t=>t && items.includes(t.release));
+    return heading(messages.browse)+studioLink+
+      (ranked.length?heading('Local chart')+rows(ranked):'')+
+      (suggestions.length?heading('Based on saved genres')+cards(suggestions):'')+'<div class="chips">'+genres.map(g=>btn('genre',g,'',g,'pill'+(genre===g?'':' secondary'),esc(g))).join('')+'</div>'+cards(items);
+  }
+  if(route==='artist'){
+    const selected=releases.find(r=>r.id===id);
+    if(!selected)return empty('Artist unavailable');
+    const albums=releases.filter(r=>selected.artistId?r.artistId===selected.artistId:
+      !r.artistId && r.artist===selected.artist);
+    return heading(esc(selected.artist))+'<p>'+esc(selected.bio??'')+'</p>'+cards(albums);
   }
   if (route==='room') return roomPage(id);
   if (route==='release') return detail(releases.find(r=>r.id===id));
@@ -284,15 +313,26 @@ function page(route,id) {
   return home();
 }
 const route = () => (location.hash.slice(1)||'home').split('/');
+const institution = $('#institution');
 function render() {
   const [view,id]=route();
-  $('nav').innerHTML=Object.entries({home:'Home',browse:'Browse',library:'Library',playlists:'Playlists'})
-    .map(([key,name])=>`<a class="${view===key?'selected':''}" href="#${key}">${icon(key)}${name}</a>`).join('');
+  $('nav').innerHTML=Object.entries({home:messages.home,browse:messages.browse,library:messages.library,playlists:messages.playlists,...(institution?{studio:'Studio'}:{})})
+    .map(([key,name])=>`<a ${view===key?'aria-current="page"':''} class="${view===key?'selected':''}" href="#${key}">${icon(key==='studio'?'wave':key)}${name}</a>`).join('');
   $('#account').innerHTML=btn(listener?'profile':'login', listener?'Listener profile':'Sign in','user','','pill secondary',
     listener?`<span class="ell">${esc(listener.name)}</span>`:'Sign in');
   const active=view==='room' && resolveRoom(releases);
   if (room && active?.key===room.key && room.route===location.hash) return player();
   closeRoom();
+  if (institution) {
+    institution.hidden=view!=='studio';
+    main.hidden=!institution.hidden;
+    if (main.hidden) {
+      closeSleeve();
+      audio.pause();
+      $('footer').hidden=true;
+      return;
+    }
+  }
   const focus=document.activeElement;
   const content=page(view,id);
   if (sleeve && (view!=='release'|| !content.includes('data-key="'+sleeve.root.dataset.key+'"'))) closeSleeve();
@@ -321,7 +361,7 @@ search.oninput=()=>{
   render();
 };
 window.onkeydown=e=>{
-  if (e.key==='/' && !dialog.open && document.activeElement!==search) { e.preventDefault(); search.focus(); }
+  if (e.key==='/' && !dialog.open && !institution?.contains(e.target) && document.activeElement!==search) { e.preventDefault(); search.focus(); }
 };
 
 function stop() {
@@ -335,17 +375,19 @@ async function refresh(quiet=false) {
   const ticket=++generation;
   const data=await api();
   if (ticket!==generation) return;
-  if (quiet && JSON.stringify(data.recent)===JSON.stringify(recent) && data.csrf===csrf && JSON.stringify(data.listener)===JSON.stringify(listener) && JSON.stringify(data.releases)===JSON.stringify(releases)) return;
+  if (quiet && JSON.stringify(data.chart)===JSON.stringify(chart) && JSON.stringify(data.recent)===JSON.stringify(recent) && data.csrf===csrf && JSON.stringify(data.listener)===JSON.stringify(listener) && JSON.stringify(data.releases)===JSON.stringify(releases)) return;
   const switched=data.csrf!==csrf;
   usageConsent=data.usageConsent;
   revision=data.revision;
   recent=data.recent;
+  chart=data.chart??[];
   const previous=listener?.name;
   csrf=data.csrf;
   listener=data.listener;
   releases=data.releases;
   tracks=releases.flatMap(r=>r.tracks.map(t=>({...t,release:r})));
-  if (!current) current=tracks.find(t=>t.version)?.id;
+  if (!track(current) && version) stop();
+  if (!track(current)) current=tracks.find(t=>t.version)?.id;
   if (!queue.length) queue=tracks.filter(t=>t.version).map(t=>t.id);
   if (switched || (previous && previous!==listener?.name)) {
     closeSleeve();
@@ -377,7 +419,7 @@ async function refresh(quiet=false) {
   render();
 }
 function player() {
-  $('footer').hidden=!now();
+  $('footer').hidden=main.hidden || !now();
   if (!now()) return;
   $('#now').innerHTML=mini(now())+save(current);
   $('#controls').innerHTML=btn('shuffle','Shuffle','shuffle','','extra'+(shuffled?' active':''))+
@@ -466,7 +508,7 @@ function advance(step) {
 // A browser may buffer a whole local WAV. Recheck while playing and discard stale buffers.
 let checking=false;
 setInterval(async ()=>{
-  if (checking || (!listener && !sleeve && !room)) return;
+  if (checking || (!institution && !listener && !sleeve && !room)) return;
   checking=true;
   try { await refresh(true); } catch { if(room) {closeRoom(); location.hash='home';} closeSleeve(); stop(); toast('Connection lost. Preview stopped.'); }
   finally { checking=false; }
@@ -539,7 +581,7 @@ async function act(action,id) {
     case 'sleeve': return openSleeve(false);
     case 'software': return openSleeve(true);
     case 'flat': return closeSleeve();
-    case 'profile': return modal('Listener profile','<p>Signed in as <strong>'+esc(listener.name)+'</strong></p><p>'+listener.tracks.length+' saved tracks · '+listener.lists.length+' playlists</p>'+btn('logout','Sign out','','','pill','Sign out')+
+    case 'profile': return modal('Listener profile','<p>Navigation language (does not change playback region): <a href="?lang=en">English</a> · <a href="?lang=es">Español</a> · <a href="?lang=ar">العربية</a></p><p>Signed in as <strong>'+esc(listener.name)+'</strong></p><p>'+listener.tracks.length+' saved tracks · '+listener.lists.length+' playlists</p>'+btn('logout','Sign out','','','pill','Sign out')+
       '<h3>Listening continuity</h3><p>Queue, position and playback settings are saved locally. Resume requires a new playback check.</p>'+
       btn('export','Export library','','','pill secondary','Export library')+
       (usageConsent===undefined?'':'<p>'+btn('usage-consent','Toggle synthetic reporting','','','pill secondary',

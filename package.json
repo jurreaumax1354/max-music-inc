@@ -3,11 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "build": "node scripts/build-demo.js",
+    "build": "node scripts/build-platform.js",
+    "institution": "node scripts/institution.js",
     "start": "node src/server.js",
     "listen": "node scripts/listen.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:demo": "node scripts/build-demo.js",
+    "build:platform": "node scripts/build-platform.js"
   }
 }

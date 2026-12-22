@@ -1,3 +1,4 @@
+import { shell } from '../platform/shell.js';
 import { initialize, setContext, continuity, exportAccount, revision } from './continuity.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +42,7 @@ const staticFiles = new Map([['/listen', ['index.html', 'text/html']], ['/listen
   ['/listen/app.js', ['app.js', 'text/javascript']], ['/listen/style.css', ['style.css', 'text/css']]]);
 for (let i = 0; i <= 9; i++) staticFiles.set('/listen/art/' + i, ['art/' + i + '.jpg', 'image/jpeg']);
 
-export function createListener(root, policy) {
+export function createListener(root, policy, integrated=false, studio) {
   const connect = name => {
     const dir = join(root, name);
     if (!existsSync(join(dir, 'catalog.json'))) throw Error('Missing listener store');
@@ -70,6 +71,12 @@ export function createListener(root, policy) {
     res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'");
     if (get && staticFiles.has(path)) {
       const [file, mime] = staticFiles.get(path);
+      if (integrated && file==='index.html') {
+        const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+        const html=shell(read);
+        res.setHeader('Content-Security-Policy', "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        return res.writeHead(200,{'Content-Type':mime}).end(html);
+      }
       res.writeHead(200, { 'Content-Type': mime });
       return res.end(readFileSync(new URL(file, import.meta.url)));
     }
@@ -93,6 +100,8 @@ export function createListener(root, policy) {
     const today = at.slice(0, 10);
     const audit = (data, actor, type, detail) => data.audit.push({ actor, at, type, ...detail });
     const action = input?.action;
+    if(['trial','premium','subscribe','checkout','payment','charge','purchase','payout','settle'].includes(action)
+      || input?.premium || input?.subscription!==undefined)return reply(403,{error:'PAYMENT_DISABLED'});
     if (['create', 'login'].includes(action)) {
       if (active) return deny(409);
       const user = library(data => {
@@ -117,6 +126,13 @@ export function createListener(root, policy) {
       const result = catalog(data => {
         const log = (type, detail) => audit(data, user ? 'listener:' + user.id : 'anonymous', type, { ...detail, method:req.method });
         const version = new URL(req.url, 'http://localhost').searchParams.get('id');
+        if (current && version && studio) {
+          const result=studio(territory,version,req.headers.range);
+          if(result){
+            if(result.audio)log('playback_access',{assetId:version});
+            return result;
+          }
+        }
         if (!current || !version || !project(data, today, territory, policy).some(r => r.tracks.some(t => t.version === version))) {
           log('playback_denied', { reason: current ? 'Unavailable version' : 'No listener session' });
           return { status: current ? 403 : 401 };
@@ -134,11 +150,22 @@ export function createListener(root, policy) {
       return res.end(req.method === 'HEAD' ? undefined : result.audio);
     }
     // Use audited GET deliveries, not client-supplied positions or HEAD probes.
-    const recent = [];
+    const recent = [], chart = [];
     const releases = catalog.read(data => {
       const visible = project(data, today, territory, policy);
+      if(studio)visible.push(...studio(territory));
       if (current && get && path==='/listen/state') {
         const tracks = visible.flatMap(r => r.tracks);
+        // Rank eligible recordings by distinct local listeners, not byte requests.
+        const listeners=new Map();
+        for(const e of data.audit){
+          if(e.type!=='playback_access'||e.method!=='GET')continue;
+          if(!listeners.has(e.assetId))listeners.set(e.assetId,new Set());
+          listeners.get(e.assetId).add(e.actor);
+        }
+        chart.push(...tracks.filter(t=>t.version && listeners.has(t.version))
+          .sort((a,b)=>listeners.get(b.version).size-listeners.get(a.version).size)
+          .slice(0,10).map(t=>t.id));
         for (let i=data.audit.length-1; i>=0 && recent.length<10; i--) {
           const event = data.audit[i];
           if (event.type !== 'playback_access' || event.method !== 'GET' || event.actor !== 'listener:'+user.id) continue;
@@ -155,7 +182,7 @@ export function createListener(root, policy) {
     }
     if (get) {
       if (current) user.revision = revision(current);
-      return reply(200, { releases, recent, listener: current ? profile(current) : null,
+      return reply(200, { releases, recent, chart, listener: current ? profile(current) : null,
         csrf: current ? active.csrf : undefined, revision:current ? user.revision : undefined,
         context:current ? continuity(current, releases) : undefined,
         ...(policy ? {usageConsent:Boolean(current && user.consent)} : {}) });
@@ -181,6 +208,12 @@ export function createListener(root, policy) {
         return { closed:true };
       }
       if (action === 'context' ? !setContext(owner, input, releases) : !modify(owner, input, releases)) return;
+      // Preserve withdrawn references for historic playlists, never as grants.
+      if(studio)for(const r of releases){
+        const refs=data.references;
+        if(!refs.releases.includes(r.id))refs.releases.push(r.id);
+        for(const t of r.tracks)if(!refs.tracks.includes(t.id))refs.tracks.push(t.id);
+      }
       owner.changes = (owner.changes ?? 0) + 1;
       audit(data, user.id, 'library_' + action);
       return { profile:profile(owner), revision:revision(owner) };

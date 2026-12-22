@@ -111,7 +111,7 @@ export function previewRestriction(asset, release, today, territory) {
   }
 }
 
-function byteRange(header, size) {
+export function byteRange(header, size) {
   if (header === undefined) return [0, size - 1];
   const parts = /^bytes=(\d*)-(\d*)$/.exec(header);
   if (!parts || (!parts[1] && !parts[2])) return;
